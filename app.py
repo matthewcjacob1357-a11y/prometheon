@@ -22,6 +22,11 @@ SORTS = {"risk": "risk DESC", "similarity": "similarity DESC", "price": "price A
 
 db.init()
 
+# One-off data copy to a new database, only when NEON_MIGRATE_URL is set (see migrate_db.py).
+if os.environ.get("NEON_MIGRATE_URL"):
+    import migrate_db
+    migrate_db.maybe_run()
+
 
 # ---------------- helpers ----------------
 def client_ip():
