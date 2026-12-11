@@ -25,8 +25,17 @@
 {% endif %}
 {% if src_status %}
 <details class="sources"><summary>Source status for the last scan</summary>
-<table class="mini">{% for name, s in src_status.items() %}<tr><td>{{ name }}</td><td class="{{ 'ok' if s.ok else ('skip' if s.skipped else 'bad') }}">{{ 'working' if s.ok else ('skipped' if s.skipped else 'no results') }}</td><td class="muted small">{{ s.notes|join(' · ') }}</td></tr>{% endfor %}</table>
+<h4>Marketplaces</h4>
+<table class="mini">{% for name, s in src_status.items() if not s.community %}<tr><td>{{ name }}</td><td class="{{ 'ok' if s.ok else ('skip' if s.skipped else 'bad') }}">{{ 'working' if s.ok else ('skipped' if s.skipped else 'no results') }}</td><td class="muted small">{{ s.notes|join(' · ') }}</td></tr>{% endfor %}</table>
+<h4>Rep communities &amp; finds sites (leads)</h4>
+<table class="mini">{% for name, s in src_status.items() if s.community %}<tr><td>{{ name }}</td><td class="{{ 'ok' if s.ok else ('skip' if s.skipped else 'bad') }}">{{ 'working' if s.ok else ('skipped' if s.skipped else 'no matches') }}</td><td class="muted small">{{ s.notes|join(' · ') }}</td></tr>{% endfor %}</table>
 </details>
+{% endif %}
+{% if stores %}
+<h2 class="h2s">Seller / store mentions in rep communities</h2>
+<p class="muted small">Stores whose items are linked from rep finds catalogs, Telegram channels{% if false %}, Reddit{% endif %} and sheets. Store IDs masked on screen; full IDs and source links are in the exports.</p>
+<table class="mini"><tr><th>Store</th><th>Platform</th><th>Items linked</th><th>Mentions</th><th>Sources</th><th>Max risk</th></tr>
+{% for s in stores[:25] %}<tr><td>{{ mask_text(s.seller_name) if s.seller_key else 'store not resolved' }} <span class="muted small">{{ mask_id(s.seller_key) if s.seller_key else '' }}</span></td><td>{{ s.platform }}</td><td>{{ s['items'] }}</td><td>{{ s.mentions }}</td><td class="small">{{ s.sources|join(', ') }}</td><td><span class="risk r{{ (s.max_risk//20)|int }}">{{ '%.0f'|format(s.max_risk) }}</span></td></tr>{% endfor %}</table>
 {% endif %}
 
 <div class="toolbar">
@@ -52,7 +61,7 @@
     <span class="small muted">{{ r.platform }} · {% if full %}<a href="{{ r.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ r.url[:60] }}…</a>{% else %}{{ mask_url(r.url) }}{% endif %}</span></td>
   <td class="small">{% if r.seller_key %}{% if full %}{{ r.seller_name or r.seller_key }}{% else %}{{ mask_text(r.seller_name) }}{% endif %}{% else %}<span class="muted">not exposed by source</span>{% endif %}</td>
   <td class="small">{% if r.price %}${{ '%.2f'|format(r.price) }}{% if r.price_max %}–{{ '%.2f'|format(r.price_max) }}{% endif %}<br><span class="muted">{{ '%.0f'|format(100*r.price/p.retail_price) }}% of retail</span>{% else %}—{% endif %}</td>
-  <td class="small">{% for t in r.flags.seller_phrasing %}<span class="tag red">{{ t }}</span>{% endfor %}{% for t in r.flags.trademark_terms %}<span class="tag">{{ t }}</span>{% endfor %}{% if r.flags.accessory_wording %}<span class="tag grey" title="Third-party accessory naming the brand descriptively; trademark and price signals damped">accessory wording</span>{% endif %}</td>
+  <td class="small">{% for t in r.flags.seller_phrasing %}<span class="tag red">{{ t }}</span>{% endfor %}{% for t in r.flags.trademark_terms %}<span class="tag">{{ t }}</span>{% endfor %}{% if r.flags.mentions %}<span class="tag purple" title="{{ r.flags.mention_sources|join(', ') }}">{{ r.flags.mentions }} community mention{{ 's' if r.flags.mentions > 1 }}</span>{% endif %}{% if r.flags.accessory_wording %}<span class="tag grey" title="Third-party accessory naming the brand descriptively; trademark and price signals damped">accessory wording</span>{% endif %}</td>
 </tr>
 {% else %}<tr><td colspan="7" class="muted">No listings captured yet{% if last and last.status in ['queued','running'] %} — scan in progress{% endif %}.</td></tr>{% endfor %}
 </tbody></table>

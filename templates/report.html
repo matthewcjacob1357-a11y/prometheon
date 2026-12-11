@@ -10,6 +10,11 @@
 <strong>Generated:</strong> {{ fmt_time(generated) }} · <strong>Listings included:</strong> {{ rows|length }} (risk ≥ {{ minrisk|int }})</p>
 <p class="disc">Scores are automated indicators, not legal determinations. Only the rights holder or their authorized agent may file a takedown notice.
 Each listing must be reviewed by the rights holder before any action. For research and enforcement use only — not a purchasing guide.</p>
+{% if stores %}
+<h2>Seller / store mentions in rep communities</h2>
+<table class="mini"><tr><th>Store</th><th>Store ID / URL</th><th>Platform</th><th>Items</th><th>Mentions</th><th>Sources</th><th>Item IDs</th></tr>
+{% for s in stores %}<tr><td>{{ s.seller_name or '—' }}</td><td class="small">{{ s.seller_key or '—' }}{% if s.seller_url %}<br>{{ s.seller_url }}{% endif %}</td><td>{{ s.platform }}</td><td>{{ s['items'] }}</td><td>{{ s.mentions }}</td><td class="small">{{ s.sources|join(', ') }}</td><td class="small">{{ s.item_ids[:8]|join(', ') }}</td></tr>{% endfor %}</table>
+{% endif %}
 <h2>Official reference images</h2>
 <div class="offs">{% for o in offs %}<figure><img src="/img/official/{{ o.id }}" alt=""><figcaption>Official #{{ o.id }}</figcaption></figure>{% endfor %}</div>
 {% for r in rows %}
@@ -25,6 +30,7 @@ Each listing must be reviewed by the rights holder before any action. For resear
       <tr><th>Price</th><td>{{ '$%.2f'|format(r.price) if r.price else '—' }} {{ r.currency }}{% if r.price %} ({{ '%.0f'|format(100*r.price/p.retail_price) }}% of retail){% endif %}</td></tr>
       <tr><th>Captured</th><td>{{ fmt_time(r.captured_at) }}</td></tr>
       <tr><th>Image SHA-256</th><td class="small"><code>{{ r.img_sha256 or '—' }}</code></td></tr>
+      {% if r.flags.mentions %}<tr><th>Community mentions</th><td>{{ r.flags.mentions }} — {{ r.flags.mention_sources|join(', ') }}<br><span class="small">{{ r.flags.mention_urls|join(' ') }}</span></td></tr>{% endif %}
       <tr><th>Indicators</th><td>{{ (r.flags.seller_phrasing + r.flags.trademark_terms)|join(', ') or '—' }}</td></tr>
       <tr><th>Components</th><td class="small">{% for k, v in r.parts.items() %}{{ k }} {{ '%.2f'|format(v) if v is not none else 'n/a' }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
     </table>

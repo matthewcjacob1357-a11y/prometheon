@@ -1,7 +1,7 @@
 """Infringement-risk scoring. Indicators only — not a legal determination."""
 import re
 
-WEIGHTS = {"visual": 0.40, "price": 0.25, "trademark": 0.15, "phrasing": 0.20}
+WEIGHTS = {"visual": 0.35, "price": 0.20, "trademark": 0.10, "phrasing": 0.15, "community": 0.20}
 
 
 # Phrasing commonly used by counterfeit sellers. (pattern, weight)
@@ -83,10 +83,17 @@ def phrasing_score(title):
     return min(1.0, s), hits
 
 
-def risk(cos, price, retail, title, brand, name, keywords=""):
+def community_score(n):
+    """Listed/linked in a rep-community catalog, channel or W2C thread. 0.6 for one mention, +0.2 per extra mention.
+    None (unknown) when the listing wasn't found in community sources: absence is not evidence."""
+    return None if not n else min(1.0, 0.6 + 0.2 * (n - 1))
+
+
+def risk(cos, price, retail, title, brand, name, keywords="", mentions=0):
     parts = {
         "visual": visual_score(cos),
         "price": price_score(price, retail),
+        "community": community_score(mentions),
     }
     parts["trademark"], tm_hits = trademark_score(title, brand, name, keywords)
     parts["phrasing"], ph_hits = phrasing_score(title)
@@ -99,7 +106,7 @@ def risk(cos, price, retail, title, brand, name, keywords=""):
     wsum = sum(WEIGHTS[k] for k in avail)
     score = 100.0 * sum(WEIGHTS[k] * v for k, v in avail.items()) / wsum if wsum else 0.0
     # Relevance gate: a listing that neither looks like the product nor names the brand is probably noise.
-    if (parts["visual"] or 0) < 0.15 and parts["trademark"] == 0:
+    if (parts["visual"] or 0) < 0.15 and parts["trademark"] == 0 and not mentions:
         score *= 0.4
     flags = {"trademark_terms": tm_hits, "seller_phrasing": ph_hits}
     if acc:

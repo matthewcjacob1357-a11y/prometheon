@@ -28,6 +28,9 @@ CREATE INDEX IF NOT EXISTS ix_list_seller ON listings(seller_id);
 CREATE TABLE IF NOT EXISTS search_log(id {PK}, user_id INTEGER, ip_hash TEXT, kind TEXT, detail TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS rate_events(id {PK}, rkey TEXT NOT NULL, kind TEXT NOT NULL, at {FLOAT} NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_rate ON rate_events(rkey, kind, at);
+CREATE TABLE IF NOT EXISTS mentions(id {PK}, product_id INTEGER, scan_id INTEGER, platform TEXT, item_id TEXT, source TEXT,
+  source_url TEXT, context TEXT, seen_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_mentions ON mentions(product_id, platform, item_id);
 CREATE TABLE IF NOT EXISTS http_cache(ckey TEXT PRIMARY KEY, body TEXT, at {FLOAT});
 """
 

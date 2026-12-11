@@ -16,12 +16,11 @@ S.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.8"})
 
 # Checked 2026-12-10 from a US datacenter IP. Re-test before enabling any of these.
 SKIPPED = [
-    ("KakoBuy (agent site)", "Cloudflare Turnstile challenge on every page; search is a JS app with no public results page"),
-    ("LoloBuy (agent site)", "Search runs through a private app API behind a login-oriented JS app; no public results page"),
-    ("Taobao", "robots.txt disallows /search for all crawlers"),
-    ("Weidian", "Search page is a JS shell with no server-rendered results"),
+    ("Taobao / Tmall search", "robots.txt disallows /search (item pages: 'Disallow: /')"),
+    ("Weidian search", "Search page is a JS shell with no server-rendered results (item pages ARE used — see community leads)"),
+    ("1688 search", "robots.txt disallows query URLs; offer pages are used to resolve leads when not behind a login wall"),
     ("eBay (web search)", "robots.txt disallows /sch/ — use the eBay Browse API instead (needs free developer keys)"),
-    ("DHgate", "Akamai 'Access Denied' (403) to automated requests"),
+    ("DHgate", "Akamai 'Access Denied' (403) to automated requests (re-checked 2026-12-10)"),
     ("Alibaba.com", "robots.txt disallows search; anti-bot 'punish' page"),
     ("Etsy", "403 + captcha"),
     ("Mercari", "403 to automated requests"),
@@ -76,9 +75,9 @@ def fetch_page(url):
     return r.text
 
 
-def cached(key, fn):
+def cached(key, fn, ttl=CACHE_TTL):
     row = db.one("SELECT body, at FROM http_cache WHERE ckey=?", (key,))
-    if row and time.time() - row["at"] < CACHE_TTL:
+    if row and time.time() - row["at"] < ttl:
         return json.loads(row["body"]), True
     val = fn()
     body = json.dumps(val)

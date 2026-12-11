@@ -14,6 +14,15 @@ user-agent, checks <code>robots.txt</code> before every request, waits at least 
 results for 6 hours. Sites that block automated access, require a login or show a captcha are <em>skipped, not evaded</em>:</p>
 <table class="mini">{% for n, why in skipped %}<tr><td>{{ n }}</td><td class="muted small">{{ why }}</td></tr>{% endfor %}</table>
 
+<h2>1b · Rep-community leads</h2>
+<p>Counterfeit listings are mostly <em>linked</em> from rep communities rather than findable by marketplace search. Prometheon reads
+those public catalogs and channels, extracts the Weidian / Taobao / 1688 item IDs and store IDs they link to (decoding shopping-agent
+links back to the marketplace item), and counts how often each is mentioned. Active community sources:
+<strong>{{ community_active|join(", ") }}</strong>. Telegram channels read through public web previews (no login): {{ channels|join(", ") }}.
+Leads are then resolved to the marketplace item page where robots.txt allows (Weidian item pages; 1688 offer pages when not behind a login)
+to capture the store ID/name, title, price and image. Skipped community sources:</p>
+<table class="mini">{% for n, why in community_skipped %}<tr><td>{{ n }}</td><td class="muted small">{{ why }}</td></tr>{% endfor %}</table>
+
 <h2>2 · Evidence capture</h2>
 <p>Each candidate is stored with platform, seller (where the source exposes it), listing URL, title, price, the listing's main image
 (SHA-256 of the original file plus a stored thumbnail) and a capture timestamp in UTC and New York time. Re-scans add new
@@ -28,6 +37,7 @@ the remaining weights renormalized.</p>
 each official image; best match kept. Mapped linearly from 0.55 (unrelated) to 0.92 (near-identical).</td></tr>
 <tr><td>Price anomaly</td><td>{{ weights.price }}</td><td>Price ÷ retail. 1.0 at ≤15% of retail, 0 at ≥80%, linear between.</td></tr>
 <tr><td>Trademark use</td><td>{{ weights.trademark }}</td><td>Brand name in the title (0.7) plus 0.15 per model/keyword term.</td></tr>
+<tr><td>Community mentions</td><td>{{ weights.community }}</td><td>Item linked from a rep finds catalog, Telegram channel, sheet or W2C thread: 0.6 for one mention, +0.2 per additional mention (max 1). Unknown (dropped) for listings not found in community sources.</td></tr>
 <tr><td>Seller phrasing</td><td>{{ weights.phrasing }}</td><td>Weighted matches of counterfeit-seller vocabulary: {{ phrases|join(" · ") }}.</td></tr>
 </table>
 <p><strong>Accessory dampening:</strong> titles like “replacement lid <em>for</em> Brand X” or “compatible with …” usually describe
@@ -52,6 +62,8 @@ full listing URLs and seller IDs that a rights holder needs to review and file a
 <li>Scores are indicators, not legal determinations. Authorized resellers, parallel imports and lookalike designs can score high; only the rights holder can determine infringement.</li>
 <li>Coverage is limited to marketplaces whose public results pages can be read politely. Many large platforms block automated access.</li>
 <li>Some sources (e.g. AliExpress search) do not expose seller identity in results.</li>
+<li>Community prices are usually in CNY and converted at a fixed rate (1 CNY ≈ $0.14); finds-site prices are estimates.</li>
+<li>A community mention means the item is linked from a rep catalog or channel; it is strong context, not proof that a specific listing infringes.</li>
 <li>Runs on free hosting: the server sleeps when idle (first load ~1 min) and has very little CPU.</li>
 </ul>
 

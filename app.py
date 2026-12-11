@@ -3,7 +3,7 @@ import csv, functools, hashlib, io, json, os, secrets, time, urllib.parse
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from flask import (Flask, Response, abort, g, jsonify, redirect, render_template, request, session, url_for)
-import db, clip, scan, scoring, sources
+import db, clip, community, scan, scoring, sources
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -144,6 +144,28 @@ def latest_rows(pid, sort="risk", platform=None):
     return rows
 
 
+def store_mentions(rows):
+    """Aggregate community mentions by marketplace store (seller/store mentions evidence)."""
+    agg = {}
+    for r in rows:
+        n = r["flags"].get("mentions")
+        if not n:
+            continue
+        key = (r["platform"], r["seller_key"] or f"item {r['item_id']}")
+        a = agg.setdefault(key, {"platform": r["platform"], "seller_key": r["seller_key"], "seller_name": r["seller_name"],
+                                 "seller_url": r["seller_url"], "items": 0, "mentions": 0, "sources": set(), "max_risk": 0,
+                                 "item_ids": []})
+        a["items"] += 1
+        a["mentions"] += n
+        a["sources"].update(r["flags"].get("mention_sources", []))
+        a["max_risk"] = max(a["max_risk"], r["risk"] or 0)
+        a["item_ids"].append(r["item_id"])
+    out = sorted(agg.values(), key=lambda x: (-x["mentions"], -x["max_risk"]))
+    for x in out:
+        x["sources"] = sorted(x["sources"])
+    return out
+
+
 def public_row(r, full):
     d = {
         "listing_id": r["lid"], "platform": r["platform"], "title": r["title"], "price": r["price"],
@@ -152,8 +174,11 @@ def public_row(r, full):
         "score_components": r["parts"], "indicators": r["flags"], "matched_official_image_id": r["matched_image_id"],
         "captured_at_utc": r["captured_at"], "captured_at_new_york": fmt_time(r["captured_at"]).split(" · ")[1] if r["captured_at"] else None,
         "first_seen_utc": r["first_seen"], "image_sha256": r["img_sha256"],
+        "community_mentions": r["flags"].get("mentions", 0),
+        "mention_sources": "; ".join(r["flags"].get("mention_sources", [])),
     }
     if full:
+        d["mention_urls"] = " ".join(r["flags"].get("mention_urls", []))
         d.update(listing_url=r["url"], item_id=r["item_id"], seller_id=r["seller_key"], seller_name=r["seller_name"],
                  seller_url=r["seller_url"], seller_record=r["seller_id"])
     else:
@@ -192,6 +217,8 @@ def index():
 @app.get("/about")
 def about():
     return render_template("about.html", phrases=[p for p, _ in scoring.PHRASES], skipped=sources.SKIPPED,
+                           community_active=[n for n, _ in community.community_sources()], community_skipped=community.COMMUNITY_SKIPPED,
+                           channels=community.TELEGRAM_CHANNELS,
                            active=[s for s, _ in sources.active_sources()])
 
 
@@ -284,6 +311,7 @@ def product(pid):
     src_status = json.loads(last["sources"]) if last and last.get("sources") else {}
     platforms = sorted({r["platform"] for r in latest_rows(pid)})
     return render_template("product.html", p=p, rows=rows, offs=offs, last=last, src_status=src_status, sort=sort,
+                           stores=store_mentions(latest_rows(pid)),
                            platform=platform, platforms=platforms, full=bool(u), msg=request.args.get("msg"))
 
 
@@ -322,7 +350,8 @@ def img_listing(lid):
 # ---------------- exports ----------------
 CSV_COLS = ["listing_id", "platform", "seller_id", "seller_name", "listing_url", "item_id", "title", "price", "price_max",
             "currency", "risk_score", "visual_similarity", "matched_official_image_id", "captured_at_utc",
-            "captured_at_new_york", "first_seen_utc", "image_sha256", "indicators"]
+            "captured_at_new_york", "first_seen_utc", "image_sha256", "community_mentions", "mention_sources",
+            "mention_urls", "indicators"]
 
 
 @app.get("/product/<int:pid>/export.csv")
@@ -366,6 +395,7 @@ def report(pid):
     offs = db.q("SELECT id, source FROM official_images WHERE product_id=?", (pid,))
     log("report", f"product {pid}", u)
     return render_template("report.html", p=p, rows=rows, offs=offs, full=True, minrisk=minrisk,
+                           stores=store_mentions(latest_rows(pid)),
                            generated=db.now_iso())
 
 

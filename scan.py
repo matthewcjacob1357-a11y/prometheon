@@ -3,10 +3,12 @@ import hashlib, io, json, re, threading, traceback
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
-import db, clip, scoring, sources
+import db, clip, scoring, sources, community
 
-MAX_IMAGES = 48          # CLIP passes per scan (free tier has ~0.1 CPU)
+MAX_IMAGES = 60          # CLIP passes per scan (free tier has ~0.1 CPU)
 PER_SOURCE = 30
+MAX_LEADS = 40          # community leads per scan
+MAX_RESOLVE = 20        # marketplace item pages fetched per scan to resolve leads
 _scan_gate = threading.Semaphore(1)  # one scan at a time on the free instance
 
 
@@ -115,10 +117,63 @@ def _scan(scan_id, product_id):
         status["eBay (Browse API)"] = {"ok": False, "results": 0, "skipped": True,
                                        "notes": ["not configured: needs free eBay developer keys (EBAY_CLIENT_ID/SECRET)"]}
 
+    for name, why in community.COMMUNITY_SKIPPED:
+        status.setdefault(name, {"ok": False, "results": 0, "notes": [f"skipped: {why}"], "skipped": True, "community": True})
+    if not community.reddit_enabled():
+        status["Reddit (official Data API)"] = {"ok": False, "results": 0, "skipped": True, "community": True,
+                                                "notes": ["not configured: needs a Reddit script app (REDDIT_CLIENT_ID/SECRET)"]}
+
+    # ---- community leads: rep finds catalogs, Telegram channels, sheets, Reddit API ----
+    _set(scan_id, message="Searching rep community sources")
+    leads = {}
+    for cname, fn in community.community_sources():
+        try:
+            got = fn(p["brand"], p["name"], p["keywords"] or "")
+            for ld in got:
+                leads.setdefault((ld["platform"], ld["item_id"]), []).append(ld)
+            status[cname] = {"ok": bool(got), "results": len(got), "community": True,
+                             "notes": [f"{len(got)} matching mentions" if got else "no matching mentions"]}
+        except sources.Blocked as e:
+            status[cname] = {"ok": False, "results": 0, "community": True, "notes": [str(e)]}
+        except Exception as e:
+            status[cname] = {"ok": False, "results": 0, "community": True, "notes": [f"error {e.__class__.__name__}"]}
+        _set(scan_id, sources=json.dumps(status), message=f"Searched {cname}")
+    ranked = sorted(leads.items(), key=lambda kv: -len(kv[1]))[:MAX_LEADS]
+    resolved_n = 0
+    for (plat, iid), lds in ranked:
+        k = (plat, iid)
+        if k in found:
+            found[k]["mentions"] = lds
+            continue
+        base = next((l for l in lds if l.get("image_url")), lds[0])
+        it = {"platform": plat, "item_id": iid, "url": community.item_url(plat, iid), "title": base["title"],
+              "price": next((l["price"] for l in lds if l.get("price")), None), "price_max": None, "currency": "USD",
+              "image_url": base.get("image_url"), "seller_key": next((l["shop_key"] for l in lds if l.get("shop_key")), None),
+              "seller_name": next((l["shop_name"] for l in lds if l.get("shop_name")), None), "seller_url": None, "mentions": lds}
+        if plat in community.RESOLVERS and resolved_n < MAX_RESOLVE:
+            resolved_n += 1
+            r = community.resolve(plat, iid)
+            if r:
+                if r.get("title"):
+                    it["title"] = f"{r['title']} — listed in community as “{base['title'][:120]}”"
+                if r.get("price_cny"):
+                    it["price"] = round(r["price_cny"] * community.CNY_USD, 2)
+                it["image_url"] = r.get("image_url") or it["image_url"]
+                if r.get("shop_key"):
+                    it["seller_key"], it["seller_name"], it["seller_url"] = r["shop_key"], r.get("shop_name"), r.get("shop_url")
+                it["resolved"] = True
+        if it["seller_key"] and plat == "Weidian" and not it["seller_url"]:
+            it["seller_url"] = f"https://weidian.com/?userid={it['seller_key']}"
+        found[k] = it
+    status["Item-page resolver (Weidian / 1688)"] = {"ok": resolved_n > 0, "results": sum(1 for v in found.values() if v.get("resolved")),
+                                                     "community": True, "notes": [f"{resolved_n} item pages fetched; Taobao item pages are robots-disallowed"]}
+    _set(scan_id, sources=json.dumps(status))
+
     items = list(found.values())
     # Text-only pre-score to decide which images get a (slow) CLIP pass.
     for it in items:
-        it["_pre"], _, _ = scoring.risk(None, it.get("price"), p["retail_price"], it["title"], p["brand"], p["name"], p["keywords"])
+        it["_pre"], _, _ = scoring.risk(None, it.get("price"), p["retail_price"], it["title"], p["brand"], p["name"], p["keywords"],
+                                        mentions=len(it.get("mentions") or []))
     items.sort(key=lambda it: -it["_pre"])
     now = db.now_iso()
 
@@ -166,7 +221,16 @@ def _scan(scan_id, product_id):
             j = int(np.argmax(sims))
             cos, matched = float(sims[j]), off_ids[j]
         price = it.get("price") if (it.get("currency") or "USD") == "USD" else None
-        score, parts, flags = scoring.risk(cos, price, p["retail_price"], it["title"], p["brand"], p["name"], p["keywords"])
+        mlist = it.get("mentions") or []
+        score, parts, flags = scoring.risk(cos, price, p["retail_price"], it["title"], p["brand"], p["name"], p["keywords"],
+                                           mentions=len(mlist))
+        if mlist:
+            flags["mentions"] = len(mlist)
+            flags["mention_sources"] = sorted({m["source"] for m in mlist})
+            flags["mention_urls"] = sorted({m["source_url"] for m in mlist})[:10]
+            for m in mlist:
+                db.x("INSERT INTO mentions(product_id, scan_id, platform, item_id, source, source_url, context, seen_at) VALUES(?,?,?,?,?,?,?,?)",
+                     (product_id, scan_id, it["platform"], str(it["item_id"]), m["source"], m["source_url"], m.get("context") or m["title"], now))
         db.x("INSERT INTO sightings(scan_id, product_id, listing_id, price, price_max, currency, captured_at, similarity, "
              "matched_image_id, risk, parts, flags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
              (scan_id, product_id, lst["id"], it.get("price"), it.get("price_max"), it.get("currency"), now,
