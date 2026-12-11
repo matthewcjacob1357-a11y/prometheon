@@ -121,7 +121,7 @@ def _scan(scan_id, product_id):
         status.setdefault(name, {"ok": False, "results": 0, "notes": [f"skipped: {why}"], "skipped": True, "community": True})
     if not community.reddit_enabled():
         status["Reddit (official Data API)"] = {"ok": False, "results": 0, "skipped": True, "community": True,
-                                                "notes": ["not configured: needs a Reddit script app (REDDIT_CLIENT_ID/SECRET)"]}
+                                                "notes": ["not configured: Reddit has closed new API access (see Arctic Shift / search sources above)"]}
 
     # ---- community leads: rep finds catalogs, Telegram channels, sheets, Reddit API ----
     _set(scan_id, message="Searching rep community sources")

@@ -19,6 +19,14 @@ REDDIT_SUBS = ["FashionReps", "Repsneakers", "DesignerReps", "QualityReps", "Rep
 COMMUNITY_SKIPPED = [
     ("Reddit public .json / .rss / old.reddit", "robots.txt is 'Disallow: /' for all agents and .json returns 403; only the official "
      "Data API is allowed (enabled automatically once REDDIT_CLIENT_ID/SECRET are set)"),
+    ("Reddit leads: Brave Search API / Mojeek API", "Brave needs a credit card and forbids storing results; Mojeek's API is paid and needs a card"),
+    ("Reddit leads: Google Programmable Search JSON API", "closed to new customers and being shut down on 2027-01-01"),
+    ("Reddit leads: Marginalia, public SearXNG instances", "Marginalia's public key is rate-limited (429) and doesn't index Reddit; SearXNG instances return 429/non-JSON and just re-scrape search engines"),
+    ("Reddit leads: PullPush archive", "tested: works but data stops Oct 2026 and queries take ~26 s; Arctic Shift is fresher"),
+    ("Reddit leads: monthly dumps (Academic Torrents / Arctic Shift)", "17+ GB per month of submissions alone (3.8 TB total) — too big for a free host"),
+    ("Reddit leads: Bright Data Reddit datasets", "proxy-scraping of reddit.com (the subject of Reddit's lawsuits) and paid beyond 5,000 free credits; not used"),
+    ("Reddit leads: Lemmy rep communities", "checked: a handful of tiny, near-empty communities (0-11 posts)"),
+    ("Reddit Devvit apps", "an app only sees subreddits whose moderators install it"),
     ("Reddit via Wayback Machine", "not used: would sidestep Reddit's robots.txt / Public Content Policy (CDX API also timing out)"),
     ("FashionReps & agent Discords", "needs an official bot invited by a server admin; self-bots/user tokens are not used"),
     ("Kakobuy", "HTTP 451 / Cloudflare Turnstile; item pages are a JS app with no server-rendered data"),
@@ -265,6 +273,8 @@ def reddit(brand, name, keywords):
 def community_sources():
     s = [("Puroclassico spreadsheet", puroclassico), ("KakoFinds", kakofinds), ("Kakobuy Spreadsheet", kakobuy_sheet),
          ("rep.tools", reptools), ("Telegram public channels", telegram), ("Public Google Sheets", google_sheets)]
+    import reddit_leads  # imported here: reddit_leads imports this module
+    s += [("Reddit (Arctic Shift)", reddit_leads.reddit_arctic), ("Reddit via search", reddit_leads.reddit_search)]
     if reddit_enabled():
         s.append(("Reddit (official API)", reddit))
     return s
