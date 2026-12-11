@@ -1,10 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Takedown evidence report · {{ p.brand }} {{ p.name }}</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Prometheon · takedown evidence report · {{ p.brand }} {{ p.name }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
 <body class="report">
 <div class="noprint bar2"><a href="/product/{{ p.id }}">← Back</a> · minimum risk:
 {% for m in [0, 30, 50, 70] %}<a href="?min={{ m }}" class="chip {{ 'on' if minrisk==m }}">{{ m }}+</a>{% endfor %}
 <button onclick="window.print()" class="btn small">Print / Save as PDF</button></div>
-<h1>Counterfeit-listing evidence report</h1>
+<p class="small muted">PROMETHEON · counterfeit-listing research</p>
+<h1>Prometheon evidence report</h1>
 <p><strong>Protected product:</strong> {{ p.brand }} — {{ p.name }} · Retail ${{ '%.2f'|format(p.retail_price) }} USD<br>
 <strong>Generated:</strong> {{ fmt_time(generated) }} · <strong>Listings included:</strong> {{ rows|length }} (risk ≥ {{ minrisk|int }})</p>
 <p class="disc">Scores are automated indicators, not legal determinations. Only the rights holder or their authorized agent may file a takedown notice.

@@ -41,7 +41,7 @@ def _conn():
         from psycopg.rows import dict_row
         c = psycopg.connect(URL, autocommit=True, row_factory=dict_row, connect_timeout=15)
     else:
-        path = os.environ.get("SQLITE_PATH", os.path.join(os.path.dirname(__file__), "brandguard.db"))
+        path = os.environ.get("SQLITE_PATH", os.path.join(os.path.dirname(__file__), "prometheon.db"))
         c = sqlite3.connect(path, check_same_thread=False, timeout=30, isolation_level=None)
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA journal_mode=WAL")

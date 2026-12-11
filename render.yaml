@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: brand-guard
+    name: prometheon
     runtime: python
     plan: free
     region: oregon

@@ -5,7 +5,7 @@ import requests
 from bs4 import BeautifulSoup
 import db
 
-UA = "Mozilla/5.0 (compatible; BrandGuard/1.0; brand-protection research; +https://brand-guard-rrja.onrender.com/about)"
+UA = "Mozilla/5.0 (compatible; Prometheon/1.0; brand-protection research; +https://prometheon.onrender.com/about)"
 CACHE_TTL = 6 * 3600
 MIN_INTERVAL = 4.0  # seconds between requests to the same marketplace host
 _last = {}

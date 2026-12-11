@@ -1,6 +1,6 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-os.environ.setdefault("SQLITE_PATH", "/tmp/brandguard-test.db")
+os.environ.setdefault("SQLITE_PATH", "/tmp/prometheon-test.db")
 import scoring
 
 

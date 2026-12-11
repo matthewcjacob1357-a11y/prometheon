@@ -1,4 +1,4 @@
-"""BrandGuard — open-source anti-counterfeiting research tool (portfolio project)."""
+"""Prometheon — open-source anti-counterfeiting research tool (portfolio project)."""
 import csv, functools, hashlib, io, json, os, secrets, time, urllib.parse
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -334,7 +334,7 @@ def export_csv(pid):
         abort(429, msg)
     log("export_csv", f"product {pid}", u)
     buf = io.StringIO()
-    buf.write("# BrandGuard evidence export. Scores are indicators, not legal determinations. Only the rights holder or "
+    buf.write("# Prometheon evidence export. Scores are indicators, not legal determinations. Only the rights holder or "
               "their authorized agent may file takedown notices.\n")
     buf.write("# For research and rights-holder enforcement only. Not a purchasing guide.\n")
     w = csv.DictWriter(buf, fieldnames=CSV_COLS, extrasaction="ignore")
@@ -343,7 +343,7 @@ def export_csv(pid):
         d = public_row(r, True)  # evidence export: full URLs and seller IDs
         d["indicators"] = "; ".join(d["indicators"].get("trademark_terms", []) + d["indicators"].get("seller_phrasing", []))
         w.writerow(d)
-    fn = f"brandguard_{p['brand']}_{p['name']}".replace(" ", "_")[:80] + ".csv"
+    fn = f"prometheon_{p['brand']}_{p['name']}".replace(" ", "_")[:80] + ".csv"
     return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={fn}"})
 
 
