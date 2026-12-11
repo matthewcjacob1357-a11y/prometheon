@@ -1,7 +1,7 @@
 """Tiny DB layer: Postgres when DATABASE_URL is set (Render free Postgres), else local SQLite."""
 import os, sqlite3, threading, time
 
-URL = os.environ.get("DATABASE_URL", "")
+URL = os.environ.get("DATABASE_URL", "").strip()  # tolerate a trailing newline in the env var
 IS_PG = URL.startswith("postgres")
 _local = threading.local()
 

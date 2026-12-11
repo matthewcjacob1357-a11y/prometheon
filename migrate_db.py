@@ -129,8 +129,8 @@ def migrate(src_url, dst_url):
 
 
 def maybe_run():
-    dst = os.environ.get("NEON_MIGRATE_URL")
-    src = os.environ.get("DATABASE_URL", "")
+    dst = (os.environ.get("NEON_MIGRATE_URL") or "").strip()
+    src = os.environ.get("DATABASE_URL", "").strip()
     if not dst or not src.startswith("postgres"):
         return
     def run():
