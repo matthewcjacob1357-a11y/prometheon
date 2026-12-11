@@ -4,7 +4,7 @@ Open-source anti-counterfeiting research tool. A rights holder (or a researcher)
 name, retail price, official images — and BrandGuard finds likely counterfeit listings on public marketplace search
 results, captures each one as an evidence record, and ranks it by an **infringement-risk score**.
 
-Live: https://brand-guard.onrender.com · Method: `/about`
+Live: https://brand-guard-rrja.onrender.com · Method: `/about`
 
 ## What it does
 - **Discovery** from public search results (AliExpress, Made-in-China.com; eBay via the official Browse API when keys are set).
