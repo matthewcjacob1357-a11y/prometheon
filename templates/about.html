@@ -39,16 +39,13 @@ and the listing is tagged “accessory wording”.</p>
 “visual n/a” until a later scan.</p>
 
 <h2>4 · Review &amp; export</h2>
-<p>Results sort by risk, visual similarity, price or platform. Each product exports a CSV and a printable report (save as PDF) with
+<p>Results sort by risk, visual similarity, price or platform. Each product exports a CSV and a printable report (save as PDF) with full URLs, seller IDs,
 captured and matched images and a <strong>draft</strong> notice template for the rights holder to review.</p>
 
-<h2>Access levels</h2>
-<ul>
-<li><strong>Public:</strong> everything above, with seller IDs and listing paths masked and links not clickable. Rate-limited per IP.</li>
-<li><strong>Researchers (free, self-serve):</strong> full seller IDs and listing URLs, seller pages with history, cross-platform seller linking
-(same normalized business name, or near-identical listing photos via perceptual hash), full CSV/JSON export and a read-only JSON API.
-Every search and export is logged per account.</li>
-</ul>
+<h2>What is public</h2>
+<p>Anyone can add a product and run scans (rate-limited per IP address). On screen, seller IDs and listing paths are masked and
+listing links are not clickable, so the site can't be used as a shopping directory. The CSV and printable evidence report carry the
+full listing URLs and seller IDs that a rights holder needs to review and file a takedown.</p>
 
 <h2>Limitations</h2>
 <ul>
@@ -58,11 +55,5 @@ Every search and export is logged per account.</li>
 <li>Runs on free hosting: the server sleeps when idle (first load ~1 min) and has very little CPU.</li>
 </ul>
 
-<h2>Read-only API</h2>
-<p>Signed-in researchers find their token on the Account page. <code>Authorization: Bearer bg_…</code></p>
-<pre>GET /api/v1/products
-GET /api/v1/products/{id}/listings?sort=risk|similarity|price|platform&amp;platform=AliExpress
-GET /api/v1/listings/{id}
-GET /api/v1/sellers/{id}</pre>
 </article>
 {% endblock %}

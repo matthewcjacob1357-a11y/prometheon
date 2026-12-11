@@ -9,9 +9,7 @@
   <nav>
     <a href="/">Products</a>
     <a href="/about">How it works</a>
-    {% if current_user() %}<a href="/sellers">Sellers</a><a href="/account">Account</a>
-      <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="link">Sign out</button></form>
-    {% else %}<a href="/login">Sign in</a><a class="btn small" href="/signup">Researcher sign-up</a>{% endif %}
+    <a href="/terms">Terms</a>
   </nav>
 </div></header>
 <main class="wrap">{% block body %}{% endblock %}</main>

@@ -8,7 +8,7 @@
 <p><strong>Protected product:</strong> {{ p.brand }} — {{ p.name }} · Retail ${{ '%.2f'|format(p.retail_price) }} USD<br>
 <strong>Generated:</strong> {{ fmt_time(generated) }} · <strong>Listings included:</strong> {{ rows|length }} (risk ≥ {{ minrisk|int }})</p>
 <p class="disc">Scores are automated indicators, not legal determinations. Only the rights holder or their authorized agent may file a takedown notice.
-Each listing must be reviewed by the rights holder before any action.{% if not full %} <strong>Public copy: seller IDs and URLs are masked — sign in as a researcher for the full report.</strong>{% endif %}</p>
+Each listing must be reviewed by the rights holder before any action. For research and enforcement use only — not a purchasing guide.</p>
 <h2>Official reference images</h2>
 <div class="offs">{% for o in offs %}<figure><img src="/img/official/{{ o.id }}" alt=""><figcaption>Official #{{ o.id }}</figcaption></figure>{% endfor %}</div>
 {% for r in rows %}

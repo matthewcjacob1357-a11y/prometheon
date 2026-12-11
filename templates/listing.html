@@ -11,12 +11,12 @@
     <tr><th>Title</th><td>{{ l.title }}</td></tr>
     <tr><th>Listing URL</th><td>{% if full %}<a href="{{ l.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ l.url }}</a>{% else %}{{ mask_url(l.url) }}{% endif %}</td></tr>
     <tr><th>Item ID</th><td>{{ l.item_id if full else mask_id(l.item_id) }}</td></tr>
-    <tr><th>Seller</th><td>{% if l.seller_key %}{% if full %}<a href="/seller/{{ l.seller_id }}">{{ l.seller_name }}</a> ({{ l.seller_key }}){% else %}{{ mask_text(l.seller_name) }} ({{ mask_id(l.seller_key) }}){% endif %}{% else %}<span class="muted">not exposed in this source's search results</span>{% endif %}</td></tr>
+    <tr><th>Seller</th><td>{% if l.seller_key %}{% if full %}{{ l.seller_name }} ({{ l.seller_key }}){% else %}{{ mask_text(l.seller_name) }} ({{ mask_id(l.seller_key) }}){% endif %}{% else %}<span class="muted">not exposed in this source's search results</span>{% endif %}</td></tr>
     <tr><th>First captured</th><td>{{ fmt_time(l.first_seen) }}</td></tr>
     <tr><th>Last captured</th><td>{{ fmt_time(l.last_seen) }}</td></tr>
   </table>
 </div>
-{% if not full %}<div class="note">Full URL and seller ID are available to <a href="/signup">signed-in researchers</a>.</div>{% endif %}
+{% if not full %}<div class="note">The full URL and seller ID are in the product's CSV / printable evidence report.</div>{% endif %}
 <h2>Sightings</h2>
 <table class="list"><thead><tr><th>Captured</th><th>Product</th><th>Price</th><th>Similarity</th><th>Risk</th><th>Components</th><th>Indicators</th></tr></thead><tbody>
 {% for h in hist %}<tr><td class="small">{{ fmt_time(h.captured_at) }}</td><td><a href="/product/{{ h.product_id }}">{{ h.brand }} {{ h.pname }}</a></td>

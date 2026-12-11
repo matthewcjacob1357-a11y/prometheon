@@ -17,10 +17,12 @@ Live: https://brand-guard.onrender.com · Method: `/about`
   dampening for third-party accessory wording ("lid for Brand X").
 - **Sorting** by risk, similarity, price, platform. **Exports**: CSV, JSON, printable takedown report with a
   clearly-labelled DRAFT notice template.
-- **Access levels**: public view masks seller IDs and listing paths (no clickable links), per-IP rate limits.
-  Free self-serve researcher accounts (email + password, one-line purpose, terms acceptance) unlock full evidence,
-  seller pages with history, cross-platform seller linking (normalized business name / perceptual image hash),
-  full exports and a read-only JSON API (`Authorization: Bearer bg_…`). Every search/export/API call is logged per account.
+- **Public by design**: no login. On-page views mask seller IDs and listing paths (no clickable listing links); the
+  CSV and printable evidence report carry full URLs and seller IDs for rights-holder review. Per-IP rate limits
+  (salted IP hashes only) and per-scan logging.
+- **Accounts later**: `current_user()` in `app.py` is the single hook (returns `None` today). Rate tiers, logging,
+  `products.owner_id` and the `users` table already accept a user. A researcher-account version (signup, seller
+  history pages, cross-platform seller linking, JSON API) exists in commit `edaa936` for re-enabling.
 
 Scores are indicators, not legal determinations. Only the rights holder or their authorized agent can file takedowns.
 
@@ -33,4 +35,4 @@ SECRET_KEY=dev python app.py   # http://localhost:8000 (SQLite)
 pytest -q tests
 ```
 
-Env vars: `SECRET_KEY`, `DATABASE_URL` (optional; SQLite otherwise), `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` (optional).
+Env vars: `SECRET_KEY`, `DATABASE_URL` (optional; SQLite otherwise; Render free Postgres expires after 30 days), `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` (optional).

@@ -5,8 +5,8 @@
   <p class="lede">Add a protected product with its official images and retail price. BrandGuard searches public marketplace results,
   captures each listing as evidence, and ranks it by infringement risk using visual similarity, price, trademark use and
   counterfeit-seller phrasing. <a href="/about">How the score works →</a></p>
-  <p class="muted small">Active sources: {{ active|join(", ") }}. Public view masks seller IDs and listing URLs;
-  <a href="/signup">free researcher accounts</a> see full evidence, seller views and the API.</p>
+  <p class="muted small">Active sources: {{ active|join(", ") }}. On-page views mask seller IDs and listing URLs; full details are in
+  each product's CSV / printable evidence export, intended for rights holders and researchers.</p>
 </section>
 {% if error %}<div class="alert">{{ error }}</div>{% endif %}
 <section class="grid2">
