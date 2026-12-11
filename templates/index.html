@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero">
+  <h1>Find likely counterfeit listings. Build takedown evidence.</h1>
+  <p class="lede">Add a protected product with its official images and retail price. BrandGuard searches public marketplace results,
+  captures each listing as evidence, and ranks it by infringement risk using visual similarity, price, trademark use and
+  counterfeit-seller phrasing. <a href="/about">How the score works →</a></p>
+  <p class="muted small">Active sources: {{ active|join(", ") }}. Public view masks seller IDs and listing URLs;
+  <a href="/signup">free researcher accounts</a> see full evidence, seller views and the API.</p>
+</section>
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+<section class="grid2">
+  <div class="card">
+    <h2>Add a protected product</h2>
+    <form method="post" action="/products" enctype="multipart/form-data" class="form" id="addform">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Brand <input name="brand" required maxlength="80" placeholder="e.g. Maison Margiela"></label>
+      <label>Product name <input name="name" required maxlength="120" placeholder="e.g. Tabi ankle boots"></label>
+      <label>Retail price (USD) <input name="retail_price" required inputmode="decimal" placeholder="1290"></label>
+      <label>Extra trademark / model terms <span class="muted">(optional, comma-separated)</span>
+        <input name="keywords" maxlength="300" placeholder="Tabi, split toe"></label>
+      <label>Official images — upload <input type="file" name="images" accept="image/*" multiple></label>
+      <label>…or direct image URLs from the brand's own site <span class="muted">(one per line, max 4)</span>
+        <textarea name="image_urls" rows="2" placeholder="https://…/official-product.jpg"></textarea></label>
+      <button class="btn" type="submit">Add &amp; scan</button>
+      <p class="muted small">A scan takes 1–4 minutes on the free server. Anonymous visitors: {{ 3 }} products/day, 4 scans/hour.</p>
+    </form>
+  </div>
+  <div>
+    <h2>Monitored products</h2>
+    {% if not products %}<p class="muted">No products yet.</p>{% endif %}
+    <div class="plist">
+    {% for p in products %}
+      <a class="pitem" href="/product/{{ p.id }}">
+        {% if p.img %}<img src="/img/official/{{ p.img }}" alt="">{% else %}<div class="ph"></div>{% endif %}
+        <div><strong>{{ p.brand }}</strong> {{ p.name }}<br>
+        <span class="muted small">retail ${{ '%.0f'|format(p.retail_price) }} · {{ p.n }} listings captured · <span class="{{ 'hi' if p.high else '' }}">{{ p.high }} high-risk</span></span></div>
+      </a>
+    {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Evidence · listing {{ l.id }}{% endblock %}
+{% block body %}
+<p><a href="javascript:history.back()">← Back</a></p>
+<h1>Evidence record · listing #{{ l.id }}</h1>
+<div class="grid2">
+  <div><img class="evimg" src="/img/listing/{{ l.id }}" alt="captured listing image" onerror="this.style.display='none'">
+  <p class="small muted">Captured listing image (re-encoded thumbnail). SHA-256 of the original download:<br><code>{{ l.img_sha256 or '—' }}</code></p></div>
+  <table class="kv">
+    <tr><th>Platform</th><td>{{ l.platform }}</td></tr>
+    <tr><th>Title</th><td>{{ l.title }}</td></tr>
+    <tr><th>Listing URL</th><td>{% if full %}<a href="{{ l.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ l.url }}</a>{% else %}{{ mask_url(l.url) }}{% endif %}</td></tr>
+    <tr><th>Item ID</th><td>{{ l.item_id if full else mask_id(l.item_id) }}</td></tr>
+    <tr><th>Seller</th><td>{% if l.seller_key %}{% if full %}<a href="/seller/{{ l.seller_id }}">{{ l.seller_name }}</a> ({{ l.seller_key }}){% else %}{{ mask_text(l.seller_name) }} ({{ mask_id(l.seller_key) }}){% endif %}{% else %}<span class="muted">not exposed in this source's search results</span>{% endif %}</td></tr>
+    <tr><th>First captured</th><td>{{ fmt_time(l.first_seen) }}</td></tr>
+    <tr><th>Last captured</th><td>{{ fmt_time(l.last_seen) }}</td></tr>
+  </table>
+</div>
+{% if not full %}<div class="note">Full URL and seller ID are available to <a href="/signup">signed-in researchers</a>.</div>{% endif %}
+<h2>Sightings</h2>
+<table class="list"><thead><tr><th>Captured</th><th>Product</th><th>Price</th><th>Similarity</th><th>Risk</th><th>Components</th><th>Indicators</th></tr></thead><tbody>
+{% for h in hist %}<tr><td class="small">{{ fmt_time(h.captured_at) }}</td><td><a href="/product/{{ h.product_id }}">{{ h.brand }} {{ h.pname }}</a></td>
+<td>{{ '$%.2f'|format(h.price) if h.price else '—' }}</td><td>{{ '%.3f'|format(h.similarity) if h.similarity is not none else 'n/a' }}{% if h.matched_image_id %} <img class="thumb xs" src="/img/official/{{ h.matched_image_id }}" alt="">{% endif %}</td>
+<td><span class="risk r{{ (h.risk//20)|int }}">{{ '%.0f'|format(h.risk) }}</span></td>
+<td class="small">{% for k, v in h.parts.items() %}{{ k }} {{ '%.2f'|format(v) if v is not none else 'n/a' }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+<td class="small">{{ (h.flags.seller_phrasing + h.flags.trademark_terms)|join(', ') }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

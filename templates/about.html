@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% block body %}
+<article class="prose">
+<h1>How BrandGuard works</h1>
+<p>BrandGuard is an open-source anti-counterfeiting research tool. A rights holder (or a researcher studying counterfeit markets)
+registers a <em>protected product</em> — brand, product name, retail price and official images — and BrandGuard looks for listings
+that are likely to infringe, then packages each one as an evidence record suitable for a takedown review.</p>
+
+<h2>1 · Discovery</h2>
+<p>For each product it builds a few search queries (brand + model, short brand + model, brand) and reads the <strong>public search
+results</strong> of supported marketplaces. Active sources: <strong>{{ active|join(", ") }}</strong>. It identifies itself with its own
+user-agent, checks <code>robots.txt</code> before every request, waits at least 4 seconds between requests to the same site, and caches
+results for 6 hours. Sites that block automated access, require a login or show a captcha are <em>skipped, not evaded</em>:</p>
+<table class="mini">{% for n, why in skipped %}<tr><td>{{ n }}</td><td class="muted small">{{ why }}</td></tr>{% endfor %}</table>
+
+<h2>2 · Evidence capture</h2>
+<p>Each candidate is stored with platform, seller (where the source exposes it), listing URL, title, price, the listing's main image
+(SHA-256 of the original file plus a stored thumbnail) and a capture timestamp in UTC and New York time. Re-scans add new
+<em>sightings</em>, building a history per listing and per seller.</p>
+
+<h2>3 · Infringement-risk score (0–100)</h2>
+<p>Four indicators, each normalized to 0–1, are combined as a weighted average. Missing indicators (e.g. no price) are dropped and
+the remaining weights renormalized.</p>
+<table class="mini">
+<tr><th>Indicator</th><th>Weight</th><th>How it is computed</th></tr>
+<tr><td>Visual similarity</td><td>{{ weights.visual }}</td><td>Cosine similarity between CLIP ViT-B/32 image embeddings (int8 ONNX, runs on CPU) of the listing image and
+each official image; best match kept. Mapped linearly from 0.55 (unrelated) to 0.92 (near-identical).</td></tr>
+<tr><td>Price anomaly</td><td>{{ weights.price }}</td><td>Price ÷ retail. 1.0 at ≤15% of retail, 0 at ≥80%, linear between.</td></tr>
+<tr><td>Trademark use</td><td>{{ weights.trademark }}</td><td>Brand name in the title (0.7) plus 0.15 per model/keyword term.</td></tr>
+<tr><td>Seller phrasing</td><td>{{ weights.phrasing }}</td><td>Weighted matches of counterfeit-seller vocabulary: {{ phrases|join(" · ") }}.</td></tr>
+</table>
+<p><strong>Accessory dampening:</strong> titles like “replacement lid <em>for</em> Brand X” or “compatible with …” usually describe
+third-party accessories, not counterfeits. When this wording is detected the trademark and price indicators are multiplied by 0.3
+and the listing is tagged “accessory wording”.</p>
+<p class="formula">risk = 100 × Σ wᵢ·sᵢ / Σ wᵢ &nbsp;(over available indicators) — multiplied by 0.4 if the listing neither resembles the product
+(visual &lt; 0.15) nor names the brand.</p>
+<p>To keep within the free server's CPU, at most 48 new images are embedded per scan (highest text-based risk first); the rest show
+“visual n/a” until a later scan.</p>
+
+<h2>4 · Review &amp; export</h2>
+<p>Results sort by risk, visual similarity, price or platform. Each product exports a CSV and a printable report (save as PDF) with
+captured and matched images and a <strong>draft</strong> notice template for the rights holder to review.</p>
+
+<h2>Access levels</h2>
+<ul>
+<li><strong>Public:</strong> everything above, with seller IDs and listing paths masked and links not clickable. Rate-limited per IP.</li>
+<li><strong>Researchers (free, self-serve):</strong> full seller IDs and listing URLs, seller pages with history, cross-platform seller linking
+(same normalized business name, or near-identical listing photos via perceptual hash), full CSV/JSON export and a read-only JSON API.
+Every search and export is logged per account.</li>
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+<li>Scores are indicators, not legal determinations. Authorized resellers, parallel imports and lookalike designs can score high; only the rights holder can determine infringement.</li>
+<li>Coverage is limited to marketplaces whose public results pages can be read politely. Many large platforms block automated access.</li>
+<li>Some sources (e.g. AliExpress search) do not expose seller identity in results.</li>
+<li>Runs on free hosting: the server sleeps when idle (first load ~1 min) and has very little CPU.</li>
+</ul>
+
+<h2>Read-only API</h2>
+<p>Signed-in researchers find their token on the Account page. <code>Authorization: Bearer bg_…</code></p>
+<pre>GET /api/v1/products
+GET /api/v1/products/{id}/listings?sort=risk|similarity|price|platform&amp;platform=AliExpress
+GET /api/v1/listings/{id}
+GET /api/v1/sellers/{id}</pre>
+</article>
+{% endblock %}

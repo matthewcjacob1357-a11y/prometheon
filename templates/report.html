@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Takedown evidence report · {{ p.brand }} {{ p.name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body class="report">
+<div class="noprint bar2"><a href="/product/{{ p.id }}">← Back</a> · minimum risk:
+{% for m in [0, 30, 50, 70] %}<a href="?min={{ m }}" class="chip {{ 'on' if minrisk==m }}">{{ m }}+</a>{% endfor %}
+<button onclick="window.print()" class="btn small">Print / Save as PDF</button></div>
+<h1>Counterfeit-listing evidence report</h1>
+<p><strong>Protected product:</strong> {{ p.brand }} — {{ p.name }} · Retail ${{ '%.2f'|format(p.retail_price) }} USD<br>
+<strong>Generated:</strong> {{ fmt_time(generated) }} · <strong>Listings included:</strong> {{ rows|length }} (risk ≥ {{ minrisk|int }})</p>
+<p class="disc">Scores are automated indicators, not legal determinations. Only the rights holder or their authorized agent may file a takedown notice.
+Each listing must be reviewed by the rights holder before any action.{% if not full %} <strong>Public copy: seller IDs and URLs are masked — sign in as a researcher for the full report.</strong>{% endif %}</p>
+<h2>Official reference images</h2>
+<div class="offs">{% for o in offs %}<figure><img src="/img/official/{{ o.id }}" alt=""><figcaption>Official #{{ o.id }}</figcaption></figure>{% endfor %}</div>
+{% for r in rows %}
+<section class="ev">
+  <h3>#{{ loop.index }} · {{ r.platform }} · risk {{ '%.0f'|format(r.risk) }}/100</h3>
+  <div class="evgrid">
+    <figure><img src="/img/listing/{{ r.lid }}" alt=""><figcaption>Captured listing image</figcaption></figure>
+    <figure>{% if r.matched_image_id %}<img src="/img/official/{{ r.matched_image_id }}" alt=""><figcaption>Matched official #{{ r.matched_image_id }} · similarity {{ '%.3f'|format(r.similarity) }}</figcaption>{% else %}<figcaption>No visual match computed</figcaption>{% endif %}</figure>
+    <table class="kv">
+      <tr><th>Title</th><td>{{ r.title }}</td></tr>
+      <tr><th>Listing URL</th><td>{{ r.url if full else mask_url(r.url) }}</td></tr>
+      <tr><th>Seller</th><td>{% if r.seller_key %}{{ (r.seller_name ~ ' (' ~ r.seller_key ~ ')') if full else mask_text(r.seller_name) }}{% else %}not exposed by source{% endif %}</td></tr>
+      <tr><th>Price</th><td>{{ '$%.2f'|format(r.price) if r.price else '—' }} {{ r.currency }}{% if r.price %} ({{ '%.0f'|format(100*r.price/p.retail_price) }}% of retail){% endif %}</td></tr>
+      <tr><th>Captured</th><td>{{ fmt_time(r.captured_at) }}</td></tr>
+      <tr><th>Image SHA-256</th><td class="small"><code>{{ r.img_sha256 or '—' }}</code></td></tr>
+      <tr><th>Indicators</th><td>{{ (r.flags.seller_phrasing + r.flags.trademark_terms)|join(', ') or '—' }}</td></tr>
+      <tr><th>Components</th><td class="small">{% for k, v in r.parts.items() %}{{ k }} {{ '%.2f'|format(v) if v is not none else 'n/a' }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+    </table>
+  </div>
+</section>
+{% else %}<p>No listings at or above this risk level.</p>{% endfor %}
+<section class="draft">
+<h2>DRAFT notice template — must be reviewed and sent only by the rights holder or their authorized agent</h2>
+<pre>To: [Platform IP / trust &amp; safety team]
+Subject: Notice of trademark infringement — {{ p.brand }} — [n] listings
+
+I am the owner, or an agent authorized to act on behalf of the owner, of the trademark "{{ p.brand }}"
+[registration number(s) and jurisdiction(s)].
+
+The listings identified in the attached report (URLs and seller IDs listed per item) offer goods bearing
+the {{ p.brand }} mark that I have a good-faith belief are not authorized by the trademark owner, its agent,
+or the law. [Describe the basis: e.g., product not manufactured in this colorway, price inconsistent with
+genuine goods, listing describes item as replica/1:1.]
+
+I request that you remove or disable access to these listings.
+The information in this notice is accurate, and under penalty of perjury, I am the owner or authorized
+to act on behalf of the owner of the rights described.
+
+[Name] · [Title / Company] · [Address] · [Email] · [Phone]
+[Signature]                                 Date: [ ]</pre>
+<p class="small">This template is a starting point, not legal advice. Most platforms require their own IP-complaint form
+(e.g. AliExpress IPP, Made-in-China IP complaint, eBay VeRO), which only verified rights owners or agents can use.</p>
+</section>
+</body></html>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Researcher sign-up{% endblock %}
+{% block body %}
+<div class="narrow card">
+<h1>Free researcher account</h1>
+<p class="muted">Instant, self-serve. Unlocks full seller IDs and listing URLs, seller history, cross-platform seller linking, full CSV/JSON export and the read-only API.</p>
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+<form method="post" class="form">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Email <input type="email" name="email" required value="{{ form.email if form else '' }}"></label>
+<label>Password <span class="muted">(10+ characters)</span><input type="password" name="password" required minlength="10"></label>
+<label>Research purpose (one line) <input name="purpose" required minlength="10" maxlength="300" value="{{ form.purpose if form else '' }}" placeholder="e.g. Studying counterfeit sneaker listings for a brand-protection thesis"></label>
+<label class="check"><input type="checkbox" name="terms" value="yes" required> I accept the <a href="/terms" target="_blank">terms of use</a>: this data is for research and enforcement, not purchasing.</label>
+<button class="btn">Create account</button>
+</form>
+<p class="small">Already have one? <a href="/login">Sign in</a></p>
+</div>
+{% endblock %}

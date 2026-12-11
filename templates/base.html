@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}BrandGuard{% endblock %} · counterfeit-listing research</title>
+<meta name="description" content="BrandGuard: an open-source research tool that helps rights holders find likely counterfeit listings and assemble takedown evidence.">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/">Brand<span>Guard</span></a>
+  <nav>
+    <a href="/">Products</a>
+    <a href="/about">How it works</a>
+    {% if current_user() %}<a href="/sellers">Sellers</a><a href="/account">Account</a>
+      <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="link">Sign out</button></form>
+    {% else %}<a href="/login">Sign in</a><a class="btn small" href="/signup">Researcher sign-up</a>{% endif %}
+  </nav>
+</div></header>
+<main class="wrap">{% block body %}{% endblock %}</main>
+<footer class="wrap foot">
+  <p><strong>Enforcement &amp; research use only.</strong> Risk scores are automated indicators, not legal determinations of infringement.
+  Only the rights holder or their authorized agent can file takedown notices. Nothing here is an offer to sell or a purchasing guide.</p>
+  <p>BrandGuard · open-source portfolio project · <a href="/about">method</a> · <a href="/terms">terms</a> · <a href="https://github.com/matthewcjacob1357-a11y/brand-guard">source</a></p>
+</footer>
+{% block scripts %}{% endblock %}
+</body></html>

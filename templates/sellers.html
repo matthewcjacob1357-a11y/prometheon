@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Sellers{% endblock %}
+{% block body %}
+<h1>Sellers</h1>
+<p class="muted">Sellers observed across all scans, ranked by highest listing risk. Only sources that expose seller identity appear here.</p>
+<table class="list"><thead><tr><th>Seller</th><th>Platform</th><th>Listings</th><th>Max risk</th><th>Avg risk</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>
+{% for s in rows %}<tr><td><a href="/seller/{{ s.id }}">{{ s.seller_name or s.seller_key }}</a><br><span class="small muted">{{ s.seller_key }}</span></td><td>{{ s.platform }}</td><td>{{ s.n }}</td>
+<td><span class="risk r{{ (s.max_risk//20)|int }}">{{ '%.0f'|format(s.max_risk) }}</span></td><td>{{ '%.0f'|format(s.avg_risk) }}</td><td class="small">{{ fmt_time(s.first_seen) }}</td><td class="small">{{ fmt_time(s.last_seen) }}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">No sellers yet.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

@@ -1,0 +1,10 @@
+flask==3.1.*
+gunicorn==23.*
+psycopg[binary]==3.2.*
+onnxruntime>=1.20,<2
+numpy>=2,<3
+pillow>=11
+requests>=2.32
+beautifulsoup4>=4.12
+lxml>=5
+tzdata

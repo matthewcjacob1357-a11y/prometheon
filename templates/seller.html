@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Seller {{ s.seller_name or s.seller_key }}{% endblock %}
+{% block body %}
+<p><a href="/sellers">← Sellers</a></p>
+<h1>{{ s.seller_name or s.seller_key }}</h1>
+<p class="muted">{{ s.platform }} · ID <code>{{ s.seller_key }}</code>{% if s.seller_url %} · <a href="{{ s.seller_url }}" target="_blank" rel="noopener nofollow noreferrer">storefront</a>{% endif %} · first seen {{ fmt_time(s.first_seen) }} · last seen {{ fmt_time(s.last_seen) }}</p>
+<h2>History</h2>
+<table class="mini"><tr><th>Day (UTC)</th><th>Listings seen</th><th>Avg risk</th><th>Lowest price</th></tr>
+{% for h in hist %}<tr><td>{{ h.day }}</td><td>{{ h.listings }}</td><td>{{ '%.0f'|format(h.avg_risk) }}</td><td>{{ '$%.2f'|format(h.min_price) if h.min_price else '—' }}</td></tr>{% endfor %}</table>
+<h2>Possible cross-platform / related sellers</h2>
+{% if links %}<table class="mini"><tr><th>Seller</th><th>Platform</th><th>Why linked</th></tr>
+{% for e in links %}<tr><td>{% if e.id %}<a href="/seller/{{ e.id }}">{{ e.seller_name or e.seller_key }}</a>{% else %}<a href="/listing/{{ e.listing_id }}">{{ e.seller_name }}</a>{% endif %}</td><td>{{ e.platform }}</td><td class="small">{{ e.reasons|join(', ') }}</td></tr>{% endfor %}</table>
+<p class="small muted">Links are leads for investigation, not proof of common ownership.</p>
+{% else %}<p class="muted">No links found yet (needs matching business names or shared listing photos across sources).</p>{% endif %}
+<h2>All listings by this seller ({{ ls|length }})</h2>
+<table class="list"><thead><tr><th>Max risk</th><th></th><th>Title</th><th>Price</th><th>First / last seen</th></tr></thead><tbody>
+{% for l in ls %}<tr><td><span class="risk r{{ ((l.max_risk or 0)//20)|int }}">{{ '%.0f'|format(l.max_risk or 0) }}</span></td><td><img class="thumb sm" src="/img/listing/{{ l.id }}" alt="" onerror="this.style.visibility='hidden'"></td>
+<td><a href="/listing/{{ l.id }}">{{ l.title[:120] }}</a><br><a class="small" href="{{ l.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ l.url[:70] }}</a></td>
+<td>{{ '$%.2f'|format(l.price) if l.price else '—' }}</td><td class="small">{{ fmt_time(l.first_seen) }}<br>{{ fmt_time(l.last_seen) }}</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ p.brand }} {{ p.name }}{% endblock %}
+{% block body %}
+<p><a href="/">← Products</a></p>
+<div class="phead">
+  <div>
+    <h1>{{ p.brand }} — {{ p.name }}</h1>
+    <p class="muted">Retail ${{ '%.2f'|format(p.retail_price) }} USD{% if p.keywords %} · terms: {{ p.keywords }}{% endif %} · added {{ fmt_time(p.created_at) }}</p>
+    <div class="offs">{% for o in offs %}<figure><img src="/img/official/{{ o.id }}" alt="official image {{ o.id }}"><figcaption>Official #{{ o.id }}</figcaption></figure>{% endfor %}</div>
+  </div>
+  <div class="actions">
+    <form method="post" action="/product/{{ p.id }}/scan"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn">Re-scan</button></form>
+    <a class="btn ghost" href="/product/{{ p.id }}/export.csv">CSV evidence</a>
+    {% if full %}<a class="btn ghost" href="/product/{{ p.id }}/export.json">JSON</a>{% endif %}
+    <a class="btn ghost" href="/product/{{ p.id }}/report">Takedown report (print/PDF)</a>
+  </div>
+</div>
+{% if msg %}<div class="alert">{{ msg }}</div>{% endif %}
+{% if not full %}<div class="note">Public view: seller IDs and listing URLs are masked. <a href="/signup">Create a free researcher account</a> for full evidence, seller history and exports.</div>{% endif %}
+
+{% if last %}
+<div class="scanbox" id="scanbox" data-sid="{{ last.id }}" data-status="{{ last.status }}">
+  <div class="bar"><div style="width:{{ (last.progress or 0)*100 }}%"></div></div>
+  <span id="scanmsg">Last scan: {{ last.message }} ({{ fmt_time(last.started_at) }})</span>
+</div>
+{% endif %}
+{% if src_status %}
+<details class="sources"><summary>Source status for the last scan</summary>
+<table class="mini">{% for name, s in src_status.items() %}<tr><td>{{ name }}</td><td class="{{ 'ok' if s.ok else ('skip' if s.skipped else 'bad') }}">{{ 'working' if s.ok else ('skipped' if s.skipped else 'no results') }}</td><td class="muted small">{{ s.notes|join(' · ') }}</td></tr>{% endfor %}</table>
+</details>
+{% endif %}
+
+<div class="toolbar">
+  <span>Sort:</span>
+  {% for k, lbl in [('risk','Risk score'),('similarity','Visual similarity'),('price','Price'),('platform','Platform')] %}
+    <a class="chip {{ 'on' if sort==k }}" href="?sort={{ k }}{% if platform %}&platform={{ platform }}{% endif %}">{{ lbl }}</a>
+  {% endfor %}
+  <span class="sep">Platform:</span>
+  <a class="chip {{ 'on' if not platform }}" href="?sort={{ sort }}">All</a>
+  {% for pl in platforms %}<a class="chip {{ 'on' if platform==pl }}" href="?sort={{ sort }}&platform={{ pl }}">{{ pl }}</a>{% endfor %}
+  <span class="muted small right">{{ rows|length }} listings</span>
+</div>
+
+<table class="list">
+<thead><tr><th>Risk</th><th>Captured listing</th><th>Matched official</th><th>Listing</th><th>Seller</th><th>Price</th><th>Indicators</th></tr></thead>
+<tbody>
+{% for r in rows %}
+<tr>
+  <td><span class="risk r{{ (r.risk//20)|int }}">{{ '%.0f'|format(r.risk) }}</span></td>
+  <td><a href="/listing/{{ r.lid }}"><img class="thumb" src="/img/listing/{{ r.lid }}" loading="lazy" alt="" onerror="this.style.visibility='hidden'"></a></td>
+  <td>{% if r.matched_image_id %}<img class="thumb sm" src="/img/official/{{ r.matched_image_id }}" alt=""><br><span class="small">sim {{ '%.2f'|format(r.similarity) }}</span>{% else %}<span class="muted small">visual n/a</span>{% endif %}</td>
+  <td class="ttl"><a href="/listing/{{ r.lid }}">{{ r.title[:110] }}</a><br>
+    <span class="small muted">{{ r.platform }} · {% if full %}<a href="{{ r.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ r.url[:60] }}…</a>{% else %}{{ mask_url(r.url) }}{% endif %}</span></td>
+  <td class="small">{% if r.seller_key %}{% if full %}<a href="/seller/{{ r.seller_id }}">{{ r.seller_name or r.seller_key }}</a>{% else %}{{ mask_text(r.seller_name) }}{% endif %}{% else %}<span class="muted">not exposed by source</span>{% endif %}</td>
+  <td class="small">{% if r.price %}${{ '%.2f'|format(r.price) }}{% if r.price_max %}–{{ '%.2f'|format(r.price_max) }}{% endif %}<br><span class="muted">{{ '%.0f'|format(100*r.price/p.retail_price) }}% of retail</span>{% else %}—{% endif %}</td>
+  <td class="small">{% for t in r.flags.seller_phrasing %}<span class="tag red">{{ t }}</span>{% endfor %}{% for t in r.flags.trademark_terms %}<span class="tag">{{ t }}</span>{% endfor %}{% if r.flags.accessory_wording %}<span class="tag grey" title="Third-party accessory naming the brand descriptively; trademark and price signals damped">accessory wording</span>{% endif %}</td>
+</tr>
+{% else %}<tr><td colspan="7" class="muted">No listings captured yet{% if last and last.status in ['queued','running'] %} — scan in progress{% endif %}.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){const b=document.getElementById('scanbox');if(!b)return;const st=b.dataset.status;if(st!=='queued'&&st!=='running')return;
+const bar=b.querySelector('.bar div'),m=document.getElementById('scanmsg');
+const t=setInterval(async()=>{try{const r=await fetch('/scan/'+b.dataset.sid+'/status');const j=await r.json();
+bar.style.width=(j.progress*100)+'%';m.textContent='Scan '+j.status+': '+j.message;
+if(j.status==='done'||j.status==='error'){clearInterval(t);setTimeout(()=>location.reload(),800);}}catch(e){}},3000);})();
+</script>
+{% endblock %}
