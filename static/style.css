@@ -58,3 +58,8 @@ pre{background:#fff;border:1px solid var(--line);padding:12px;border-radius:8px;
 .imgopt img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
 .imgopt input{position:absolute;top:6px;left:6px;width:auto!important;margin:0!important}
 .imgopt:has(input:not(:checked)) img{opacity:.35}
+
+/* product page: listing links, seller IDs, copy buttons */
+.lnk{word-break:break-all}.seller{max-width:200px;word-break:break-word}
+button.copy{font:inherit;font-size:11px;line-height:1.4;padding:0 5px;margin-left:2px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--mute);cursor:pointer;vertical-align:baseline}
+button.copy:hover{color:var(--acc);border-color:var(--acc)}

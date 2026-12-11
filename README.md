@@ -17,8 +17,9 @@ Live: https://prometheon.onrender.com · Method: `/about`
   dampening for third-party accessory wording ("lid for Brand X").
 - **Sorting** by risk, similarity, price, platform. **Exports**: CSV, JSON, printable takedown report with a
   clearly-labelled DRAFT notice template.
-- **Public by design**: no login. On-page views mask seller IDs and listing paths (no clickable listing links); the
-  CSV and printable evidence report carry full URLs and seller IDs for rights-holder review. Per-IP rate limits
+- **Public by design**: no login. Product pages show each listing's link and seller ID (clickable, with copy buttons), per the owner's
+  2026-12-10 request; individual listing pages still mask them. The CSV, JSON and printable evidence report carry
+  full URLs, seller IDs and seller URLs for rights-holder review. Per-IP rate limits
   (salted IP hashes only) and per-scan logging.
 - **Accounts later**: `current_user()` in `app.py` is the single hook (returns `None` today). Rate tiers, logging,
   `products.owner_id` and the `users` table already accept a user. A researcher-account version (signup, seller

@@ -1,5 +1,5 @@
 """Prometheon — open-source anti-counterfeiting research tool (portfolio project)."""
-import csv, functools, hashlib, io, json, os, secrets, time, urllib.parse
+import csv, functools, hashlib, io, json, os, re, secrets, time, urllib.parse
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from flask import (Flask, Response, abort, g, jsonify, redirect, render_template, request, session, url_for)
@@ -121,6 +121,67 @@ app.jinja_env.globals.update(csrf_token=csrf_token, current_user=current_user, f
                              mask_text=mask_text, mask_id=mask_id, mask_url=mask_url, weights=scoring.WEIGHTS)
 
 
+# Listing links and seller IDs shown on the product page (owner request, 2026-12-10), plus seller-ID fallbacks.
+def safe_http(u):
+    """Return u if it is an http(s) URL (protocol-relative //... becomes https:), else None."""
+    u = (u or "").strip()
+    if u.startswith("//"):
+        u = "https:" + u
+    try:
+        p = urllib.parse.urlsplit(u)
+    except ValueError:
+        return None
+    return u if p.scheme in ("http", "https") and p.netloc else None
+
+
+def short_url(u, keep=34):
+    """Domain plus a shortened path, e.g. 'weidian.com/item.html?itemID=77…'."""
+    if not u:
+        return "—"
+    p = urllib.parse.urlsplit(u)
+    host = p.netloc.lower()
+    host = host[4:] if host.startswith("www.") else host
+    rest = p.path + (("?" + p.query) if p.query else "")
+    if rest in ("", "/"):
+        return host
+    return host + (rest if len(rest) <= keep else rest[:keep - 1] + "…")
+
+
+def seller_profile_url(platform, key, seller_url=None):
+    """Stored seller/store URL if usable, else a profile URL built from the seller ID where the marketplace allows."""
+    u = safe_http(seller_url)
+    if u:
+        return u
+    if not key:
+        return None
+    k = urllib.parse.quote(str(key), safe="")
+    if platform == "Weidian" and str(key).isdigit():
+        return f"https://weidian.com/?userid={k}"
+    if platform == "eBay":
+        return f"https://www.ebay.com/usr/{k}"
+    if platform == "Made-in-China" and re.fullmatch(r"[a-z0-9-]+", str(key), re.I):
+        return f"https://{k}.en.made-in-china.com/"
+    return None
+
+
+def fill_seller(r):
+    """Fill a missing seller ID from other stored data. Made-in-China listing URLs sit on the supplier's own
+    showroom subdomain (<seller>.en.made-in-china.com), which is the same ID the search parser stores."""
+    r["seller_derived"] = False
+    if not r.get("seller_key") and r.get("platform") == "Made-in-China":
+        host = urllib.parse.urlsplit(r.get("url") or "").netloc.lower()
+        parts = host.split(".")
+        if len(parts) == 4 and parts[1:] == ["en", "made-in-china", "com"] and parts[0] not in ("www", "en"):
+            r["seller_key"] = parts[0]
+            r["seller_url"] = r.get("seller_url") or f"https://{host}/"
+            r["seller_derived"] = True
+    r["seller_link"] = seller_profile_url(r.get("platform"), r.get("seller_key"), r.get("seller_url"))
+    r["seller_url"] = r["seller_link"] or r.get("seller_url")
+    r["listing_link"] = safe_http(r.get("url"))
+    r["short_url"] = short_url(r.get("url"))
+    return r
+
+
 def product_or_404(pid):
     p = db.one("SELECT * FROM products WHERE id=?", (pid,))
     if not p:
@@ -146,6 +207,7 @@ def latest_rows(pid, sort="risk", platform=None):
     for r in rows:
         r["parts"] = json.loads(r["parts"] or "{}")
         r["flags"] = json.loads(r["flags"] or "{}")
+        fill_seller(r)
     return rows
 
 
@@ -200,7 +262,7 @@ def healthz():
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /img/\nDisallow: /scan/\nDisallow: /product/*/export.csv\nDisallow: /product/*/report\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /img/\nDisallow: /scan/\nDisallow: /product/*/export.csv\nDisallow: /product/*/export.json\nDisallow: /product/*/report\n", mimetype="text/plain")
 
 
 def index_page(error=None, code=200):
@@ -341,7 +403,8 @@ def product(pid):
     platforms = sorted({r["platform"] for r in latest_rows(pid)})
     return render_template("product.html", p=p, rows=rows, offs=offs, last=last, src_status=src_status, sort=sort,
                            stores=store_mentions(latest_rows(pid)),
-                           platform=platform, platforms=platforms, full=bool(u), msg=request.args.get("msg"))
+                           platform=platform, platforms=platforms, full=True,  # product page shows full links + seller IDs (owner request)
+                           msg=request.args.get("msg"))
 
 
 @app.get("/listing/<int:lid>")
@@ -377,7 +440,7 @@ def img_listing(lid):
 
 
 # ---------------- exports ----------------
-CSV_COLS = ["listing_id", "platform", "seller_id", "seller_name", "listing_url", "item_id", "title", "price", "price_max",
+CSV_COLS = ["listing_id", "platform", "seller_id", "seller_name", "seller_url", "listing_url", "item_id", "title", "price", "price_max",
             "currency", "risk_score", "visual_similarity", "matched_official_image_id", "captured_at_utc",
             "captured_at_new_york", "first_seen_utc", "image_sha256", "community_mentions", "mention_sources",
             "mention_urls", "indicators"]
@@ -403,6 +466,19 @@ def export_csv(pid):
         w.writerow(d)
     fn = f"prometheon_{p['brand']}_{p['name']}".replace(" ", "_")[:80] + ".csv"
     return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={fn}"})
+
+
+@app.get("/product/<int:pid>/export.json")
+def export_json(pid):
+    p = product_or_404(pid)
+    u = current_user()
+    ok, msg = rate_ok("export", u)
+    if not ok:
+        abort(429, msg)
+    log("export_json", f"product {pid}", u)
+    resp = jsonify({**product_json(p), "listings": [public_row(r, True) for r in latest_rows(pid)]})
+    resp.headers["Content-Disposition"] = f"attachment; filename=prometheon_product_{pid}.json"
+    return resp
 
 
 def product_json(p):

@@ -11,11 +11,12 @@
   <div class="actions">
     <form method="post" action="/product/{{ p.id }}/scan"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn">Re-scan</button></form>
     <a class="btn ghost" href="/product/{{ p.id }}/export.csv">CSV evidence</a>
+    <a class="btn ghost" href="/product/{{ p.id }}/export.json">JSON evidence</a>
     <a class="btn ghost" href="/product/{{ p.id }}/report">Takedown report (print/PDF)</a>
   </div>
 </div>
 {% if msg %}<div class="alert">{{ msg }}</div>{% endif %}
-{% if not full %}<div class="note">Seller IDs and listing URLs are masked on screen and not linked. Full URLs and seller IDs are included in the CSV and printable evidence report, for rights-holder review.</div>{% endif %}
+<div class="note">Listing links and seller IDs are shown for rights-holder review and enforcement. Scores are indicators, not legal determinations.</div>
 
 {% if last %}
 <div class="scanbox" id="scanbox" data-sid="{{ last.id }}" data-status="{{ last.status }}">
@@ -58,8 +59,8 @@
   <td><a href="/listing/{{ r.lid }}"><img class="thumb" src="/img/listing/{{ r.lid }}" loading="lazy" alt="" onerror="this.style.visibility='hidden'"></a></td>
   <td>{% if r.matched_image_id %}<img class="thumb sm" src="/img/official/{{ r.matched_image_id }}" alt=""><br><span class="small">sim {{ '%.2f'|format(r.similarity) }}</span>{% else %}<span class="muted small">visual n/a</span>{% endif %}</td>
   <td class="ttl"><a href="/listing/{{ r.lid }}">{{ r.title[:110] }}</a><br>
-    <span class="small muted">{{ r.platform }} · {% if full %}<a href="{{ r.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ r.url[:60] }}…</a>{% else %}{{ mask_url(r.url) }}{% endif %}</span></td>
-  <td class="small">{% if r.seller_key %}{% if full %}{{ r.seller_name or r.seller_key }}{% else %}{{ mask_text(r.seller_name) }}{% endif %}{% else %}<span class="muted">not exposed by source</span>{% endif %}</td>
+    <span class="small muted">{{ r.platform }} · {% if r.listing_link %}<a class="lnk" href="{{ r.listing_link }}" target="_blank" rel="noopener noreferrer nofollow" title="{{ r.url }}">{{ r.short_url }}</a> <button type="button" class="copy" data-copy="{{ r.url }}" title="Copy listing URL" aria-label="Copy listing URL">copy</button>{% elif r.url %}<span title="{{ r.url }}">{{ r.short_url }}</span>{% else %}—{% endif %}</span></td>
+  <td class="small seller">{% if r.seller_key %}{% if r.seller_link %}<a href="{{ r.seller_link }}" target="_blank" rel="noopener noreferrer nofollow" title="Seller profile / store">{{ r.seller_key }}</a>{% else %}{{ r.seller_key }}{% endif %} <button type="button" class="copy" data-copy="{{ r.seller_key }}" title="Copy seller ID" aria-label="Copy seller ID">copy</button>{% if r.seller_name and r.seller_name != r.seller_key %}<br><span class="muted">{{ r.seller_name }}</span>{% endif %}{% if r.seller_derived %}<br><span class="muted" title="Taken from the supplier showroom subdomain of the stored listing URL">from listing URL</span>{% endif %}{% else %}<span class="muted">not exposed by source</span>{% endif %}</td>
   <td class="small">{% if r.price %}${{ '%.2f'|format(r.price) }}{% if r.price_max %}–{{ '%.2f'|format(r.price_max) }}{% endif %}<br><span class="muted">{{ '%.0f'|format(100*r.price/p.retail_price) }}% of retail</span>{% else %}—{% endif %}</td>
   <td class="small">{% for t in r.flags.seller_phrasing %}<span class="tag red">{{ t }}</span>{% endfor %}{% for t in r.flags.trademark_terms %}<span class="tag">{{ t }}</span>{% endfor %}{% if r.flags.mentions %}<span class="tag purple" title="{{ r.flags.mention_sources|join(', ') }}">{{ r.flags.mentions }} community mention{{ 's' if r.flags.mentions > 1 }}</span>{% endif %}{% if r.flags.accessory_wording %}<span class="tag grey" title="Third-party accessory naming the brand descriptively; trademark and price signals damped">accessory wording</span>{% endif %}</td>
 </tr>
@@ -67,6 +68,10 @@
 </tbody></table>
 {% endblock %}
 {% block scripts %}
+<script>
+document.addEventListener('click',function(e){const b=e.target.closest('button.copy');if(!b)return;const t=b.dataset.copy,done=()=>{const o=b.textContent;b.textContent='copied';setTimeout(()=>b.textContent=o,1200);};
+if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,()=>{});}else{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done();}catch(_){}a.remove();}});
+</script>
 <script>
 (function(){const b=document.getElementById('scanbox');if(!b)return;const st=b.dataset.status;if(st!=='queued'&&st!=='running')return;
 const bar=b.querySelector('.bar div'),m=document.getElementById('scanmsg');
