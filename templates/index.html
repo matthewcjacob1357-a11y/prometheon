@@ -2,7 +2,7 @@
 {% block body %}
 <section class="hero">
   <h1>Find likely counterfeit listings. Build takedown evidence.</h1>
-  <p class="lede">Add a protected product with its official images and retail price. Prometheon searches public marketplace results,
+  <p class="lede">Paste an official product page link (or enter the details by hand) to add a protected product with its official images and retail price. Prometheon searches public marketplace results,
   captures each listing as evidence, and ranks it by infringement risk using visual similarity, price, trademark use and
   counterfeit-seller phrasing. <a href="/about">How the score works →</a></p>
   <p class="muted small">Active sources: {{ active|join(", ") }}. On-page views mask seller IDs and listing URLs; full details are in
@@ -14,9 +14,18 @@
     <h2>Add a protected product</h2>
     <form method="post" action="/products" enctype="multipart/form-data" class="form" id="addform">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="importbox">
+        <label>Official product page link <span class="muted">(fastest: paste it and we fill in the rest)</span>
+          <span class="row"><input type="url" id="import_url" maxlength="2000" placeholder="https://www.stussy.com/products/…" autocomplete="off">
+          <button class="btn" type="button" id="import_btn">Fetch details</button></span></label>
+        <div id="import_msg" class="muted small" role="status"></div>
+        <div id="import_imgs" class="imgpick" hidden></div>
+        <p class="muted small">Or fill the fields in manually below.</p>
+      </div>
       <label>Brand <input name="brand" required maxlength="80" placeholder="e.g. Maison Margiela"></label>
       <label>Product name <input name="name" required maxlength="120" placeholder="e.g. Tabi ankle boots"></label>
       <label>Retail price (USD) <input name="retail_price" required inputmode="decimal" placeholder="1290"></label>
+      <div id="price_note" class="muted small"></div>
       <label>Extra trademark / model terms <span class="muted">(optional, comma-separated)</span>
         <input name="keywords" maxlength="300" placeholder="Tabi, split toe"></label>
       <label>Official images — upload <input type="file" name="images" accept="image/*" multiple></label>
@@ -40,4 +49,41 @@
     </div>
   </div>
 </section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var form=document.getElementById('addform'), btn=document.getElementById('import_btn'), urlIn=document.getElementById('import_url'),
+      msg=document.getElementById('import_msg'), box=document.getElementById('import_imgs'), note=document.getElementById('price_note');
+  if(!form||!btn) return;
+  function say(t,bad){msg.textContent=t;msg.className=(bad?'alert ':'muted ')+'small';}
+  function run(){
+    var u=urlIn.value.trim(); if(!u){say('Paste a product page link first.',true);return;}
+    btn.disabled=true; say('Fetching…',false); box.hidden=true; box.innerHTML=''; note.textContent='';
+    var fd=new FormData(); fd.append('csrf',form.elements.csrf.value); fd.append('url',u);
+    fetch('/products/import',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){
+      btn.disabled=false;
+      if(!d.ok){say(d.error||'Could not read that page. Please enter the details manually.',true);return;}
+      if(d.brand) form.elements.brand.value=d.brand;
+      if(d.name) form.elements.name.value=d.name;
+      var p=d.price_usd||(d.currency==='USD'?d.price:null);
+      if(p) form.elements.retail_price.value=p;
+      if(d.price&&d.currency&&d.currency!=='USD'){
+        note.textContent=p?('Page price '+d.price+' '+d.currency+' converted to USD at today\u2019s rate. Edit if the US price differs.')
+                          :('Page price is '+d.price+' '+d.currency+'. Enter the USD retail price.');
+      }
+      (d.images||[]).forEach(function(src){
+        var l=document.createElement('label'); l.className='imgopt';
+        var cb=document.createElement('input'); cb.type='checkbox'; cb.name='import_image'; cb.value=src; cb.checked=true;
+        var im=document.createElement('img'); im.src=src; im.alt=''; im.loading='lazy'; im.referrerPolicy='no-referrer';
+        l.appendChild(cb); l.appendChild(im); box.appendChild(l);
+      });
+      box.hidden=!(d.images||[]).length;
+      say(['Filled from '+(d.sources||[]).join(' + ')+'. Review the fields, and untick any images you don\u2019t want.'].concat(d.warnings||[]).join(' '),false);
+    }).catch(function(){btn.disabled=false;say('Network error. Please try again or enter the details manually.',true);});
+  }
+  btn.addEventListener('click',run);
+  urlIn.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();run();}});
+})();
+</script>
 {% endblock %}

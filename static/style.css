@@ -49,3 +49,12 @@ pre{background:#fff;border:1px solid var(--line);padding:12px;border-radius:8px;
 @media print{.noprint{display:none}.report{padding:0}body{background:#fff}}
 .tag.grey{background:#eef2f6;color:#475467;font-style:italic}
 .tag.purple{background:#f4ebff;color:#6941c6}.h2s{margin-top:22px}h4{margin:10px 0 2px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.importbox{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 14px}
+.importbox .row{display:flex;gap:8px;align-items:stretch;margin-top:4px}.importbox .row input{margin-top:0!important;flex:1}
+.importbox .row .btn{white-space:nowrap}
+.imgpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin:10px 0}
+.imgpick[hidden]{display:none}
+.imgopt{position:relative;display:block;margin:0!important;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:pointer}
+.imgopt img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.imgopt input{position:absolute;top:6px;left:6px;width:auto!important;margin:0!important}
+.imgopt:has(input:not(:checked)) img{opacity:.35}

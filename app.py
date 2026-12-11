@@ -3,7 +3,7 @@ import csv, functools, hashlib, io, json, os, secrets, time, urllib.parse
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from flask import (Flask, Response, abort, g, jsonify, redirect, render_template, request, session, url_for)
-import db, clip, community, scan, scoring, sources
+import db, clip, community, product_import, scan, scoring, sources
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -15,8 +15,8 @@ SALT = hashlib.sha256((app.secret_key + "ip").encode()).hexdigest()[:16]
 
 # Rate limits: (count, window seconds)
 LIMITS = {
-    "anon": {"scan": [(4, 3600), (12, 86400)], "product": [(3, 86400)], "export": [(30, 3600)]},
-    "user": {"scan": [(20, 3600), (100, 86400)], "product": [(20, 86400)], "api": [(300, 3600)], "export": [(60, 3600)]},
+    "anon": {"scan": [(4, 3600), (12, 86400)], "product": [(3, 86400)], "export": [(30, 3600)], "import": [(20, 3600)]},
+    "user": {"scan": [(20, 3600), (100, 86400)], "product": [(20, 86400)], "api": [(300, 3600)], "export": [(60, 3600)], "import": [(60, 3600)]},
 }
 SORTS = {"risk": "risk DESC", "similarity": "similarity DESC", "price": "price ASC", "platform": "platform ASC, risk DESC"}
 
@@ -232,6 +232,29 @@ def terms():
     return render_template("terms.html")
 
 
+@app.post("/products/import")
+def import_product():
+    """Fill in name / brand / price / images from an official product page URL (JSON for the add-product form)."""
+    u = current_user()
+    url = request.form.get("url", "")
+    ok, msg = rate_ok("import", u)
+    if not ok:
+        return jsonify(ok=False, error=msg), 429
+    try:
+        data = product_import.import_url(url)
+    except product_import.Blocked as e:
+        log("import_blocked", url, u)
+        return jsonify(ok=False, blocked=True, error=str(e)), 200
+    except product_import.ImportError_ as e:
+        log("import_failed", url, u)
+        return jsonify(ok=False, error=str(e)), 200
+    except Exception:
+        app.logger.exception("product import failed")
+        return jsonify(ok=False, error="Something went wrong reading that page. Please enter the details manually."), 200
+    log("import", url, u)
+    return jsonify(ok=True, **data)
+
+
 @app.post("/products")
 def create_product():
     u = current_user()
@@ -249,8 +272,9 @@ def create_product():
             b = fs.read(8_000_001)
             if len(b) <= 8_000_000:
                 raw_imgs.append(("upload:" + fs.filename[:80], b))
-    for line in f.get("image_urls", "").split()[:4]:
-        if len(raw_imgs) >= 4:
+    # Direct URLs: typed by the user plus any images ticked in the "fetch from product link" preview.
+    for line in (f.get("image_urls", "").split()[:4] + f.getlist("import_image"))[:product_import.MAX_IMAGES]:
+        if len(raw_imgs) >= product_import.MAX_IMAGES:
             break
         try:
             raw_imgs.append((line[:500], sources.fetch_image(line)))
