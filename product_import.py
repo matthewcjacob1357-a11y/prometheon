@@ -262,6 +262,9 @@ def _norm(x):
     return re.sub(r"[^a-z0-9]", "", (x or "").lower())
 
 
+GENERIC_SUFFIXES = {"shop", "store", "onlinestore", "officialsite", "officialstore", "officialwebsite", "home", "homepage", "shoponline"}
+
+
 def clean_title(title, brand=None, site=None, host=None):
     """Drop site/brand suffixes such as 'Hoodie | Stussy' or 'Air Force 1 - Nike.com'; keep the brand if it is part of the name."""
     t = re.sub(r"\s+", " ", title or "").strip()
@@ -276,13 +279,14 @@ def clean_title(title, brand=None, site=None, host=None):
     if len(parts) > 1:
         def is_label(p):
             n = _norm(p)
-            return n in labels or any(n.startswith(l) and len(n) <= len(l) + 20 and re.search(r"official|store|shop|online|\.com|us|uk", p.lower()) for l in labels)
+            return n in labels or n in GENERIC_SUFFIXES or any(n.startswith(l) and len(n) <= len(l) + 20 and re.search(r"official|store|shop|online|\.com|us|uk", p.lower()) for l in labels)
         keep = [p for p in parts if not is_label(p)]
         if keep and len(keep) < len(parts):
             t = " - ".join(keep)
     if host:
         t = re.sub(r"[\s.|\-]+" + re.escape(host.lower().removeprefix("www.")) + r"$", "", t, flags=re.I)
     t = re.sub(r"^(buy|shop)\s+", "", t, flags=re.I)
+    t = re.sub(r"[\u00ae\u2122]", "", t)
     return t.strip(" -|\u2013\u2014")
 
 
@@ -455,7 +459,10 @@ def from_microdata(soup, base):
 PRICE_RE = re.compile(r"(US\$|CA\$|A\$|\$|€|£|¥|₩|₹)\s?(\d[\d.,]*)|(\d[\d.,]*)\s?(USD|EUR|GBP|CAD|AUD)\b")
 
 
-def from_heuristic(soup, base):
+EMBEDDED_PRICE_RE = re.compile(r'"price"\s*:\s*\{\s*"amount"\s*:\s*"?([\d.]+)"?\s*,\s*"currencyCode"\s*:\s*"([A-Z]{3})"')
+
+
+def from_heuristic(soup, base, html_text=""):
     h1 = soup.find("h1")
     name = h1.get_text(" ", strip=True) if h1 else (soup.title.get_text(strip=True) if soup.title else None)
     price = cur = None
@@ -469,6 +476,10 @@ def from_heuristic(soup, base):
                 price, cur = parse_price(m.group(3)), m.group(4)
             if price:
                 break
+    if not price:  # headless Shopify storefronts embed {"price":{"amount":188.0,"currencyCode":"USD"}} in the page state
+        m = EMBEDDED_PRICE_RE.search(html_text)
+        if m:
+            price, cur = parse_price(m.group(1)), m.group(2)
     imgs = []
     scope = soup.find("main") or soup
     cands = [i.get("data-zoom-image") or i.get("data-src") or i.get("src") for i in scope.find_all("img")
@@ -523,7 +534,7 @@ def extract(html_bytes, final_url, session=None):
     merge(meta, "opengraph")
     merge(from_microdata(soup, final_url), "microdata")
     if not (res["name"] and res["price"] and res["images"]):
-        merge(from_heuristic(soup, final_url), "heuristic")
+        merge(from_heuristic(soup, final_url, html_text), "heuristic")
 
     if not (res["name"] or res["price"] or res["images"]):
         raise NoData("Couldn't find product details on that page (it may load them with JavaScript). Please enter them manually.")

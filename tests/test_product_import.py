@@ -143,6 +143,19 @@ def test_images_capped_at_six():
     assert len(imgs) == 6
 
 
+def test_embedded_state_price_fallback():
+    html = (b'<html><head><meta property="og:title" content="Sweater - Shop"><meta property="og:site_name" content="Brand"></head>'
+            b'<body><script>window.__S={"variants":[{"price":{"amount":188.0,"currencyCode":"USD"}}]}</script></body></html>')
+    out = pi.extract(html, "https://shop.brand.test/products/abc", None)
+    assert out["price"] == 188.0 and out["currency"] == "USD"
+
+
+def test_category_page_warns():
+    html = b'<html><head><meta property="og:title" content="All"></head><body></body></html>'
+    out = pi.extract(html, "https://a.test/collections/all", None)
+    assert any("category" in w for w in out["warnings"])
+
+
 # ---------- blocked ----------
 @pytest.mark.parametrize("status", [403, 429, 503, 401])
 def test_blocked_statuses(status):
@@ -251,3 +264,23 @@ def test_endpoint_ok_blocked_and_ratelimit(client, monkeypatch):
 def test_endpoint_requires_csrf(client):
     _, c = client
     assert c.post("/products/import", data={"url": "https://a.test/p"}).status_code == 400
+
+
+def test_create_product_uses_imported_images(client, monkeypatch, tmp_path):
+    """Ticked preview images flow through the normal official-images pipeline (fetch -> thumb -> CLIP embedding)."""
+    import io
+    from PIL import Image
+    appmod, c = client
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (200, 30, 30)).save(buf, "PNG")
+    fetched = []
+    monkeypatch.setattr(appmod.sources, "fetch_image", lambda u: fetched.append(u) or buf.getvalue())
+    monkeypatch.setattr(appmod.scan, "start", lambda *a, **k: None)
+    monkeypatch.setattr(appmod, "rate_ok", lambda *a, **k: (True, ""))
+    urls = [f"https://cdn.acme.test/i{n}.jpg" for n in range(3)]
+    r = c.post("/products", data={"csrf": "tok", "brand": "Acme", "name": "Hoodie", "retail_price": "140", "import_image": urls})
+    assert r.status_code == 302
+    assert fetched == urls
+    pid = int(r.headers["Location"].rsplit("/", 1)[-1])
+    rows = appmod.db.q("SELECT source FROM official_images WHERE product_id=?", (pid,))
+    assert sorted(x["source"] for x in rows) == urls
